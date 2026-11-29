@@ -1,0 +1,20 @@
+{
+  "name": "codenames-lol",
+  "version": "1.0.0",
+  "main": "serveur.js",
+  "scripts": {
+    "test": "node test-moteur.js && node test-serveur.js && node test-partie.js && node test-faux-navigateur.js && node test-plateau-faux-navigateur.js",
+    "lance": "node serveur.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Codenames LoL - Phase 2",
+  "dependencies": {
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

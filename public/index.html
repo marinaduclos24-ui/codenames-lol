@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codenames LoL</title>
+  <style>
+    :root {
+      --fond:#10141f; --panneau:#1a2233; --bords:#2c3a55;
+      --bleu:#2e7bd6; --rouge:#d64545; --or:#c8aa6e;
+      --texte:#e8ecf4; --texte2:#9aa8c4;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      font-family:"Segoe UI",system-ui,sans-serif;
+      background:var(--fond); color:var(--texte); min-height:100vh;
+    }
+    .ecran { display:none; max-width:860px; margin:0 auto; padding:20px; }
+    .ecran.visible { display:block; }
+    input {
+      font-size:16px; padding:10px; width:100%; margin:8px 0;
+      background:#0d111c; color:var(--texte);
+      border:1px solid var(--bords); border-radius:8px;
+    }
+    button {
+      font-size:15px; padding:9px 14px; cursor:pointer;
+      background:#243050; color:var(--texte);
+      border:1px solid var(--bords); border-radius:8px;
+    }
+    button:hover:not(:disabled) { border-color:var(--or); }
+    button:disabled { opacity:0.4; cursor:default; }
+    /* ---- écran jeu (Leçon 3) ---- */
+    .jeu-head { text-align:center; margin-bottom:14px; }
+    #titre-jeu { font-size:1.3rem; color:var(--or); margin-bottom:4px; }
+    #bande-tour { color:var(--texte2); font-size:0.9rem; margin-bottom:2px; }
+    #badge-joueur { font-size:0.8rem; color:var(--texte2); background:#161b26; border:1px solid var(--bords); border-radius:999px; padding:3px 12px; display:inline-block; margin-bottom:6px; }
+    #bande-indice { font-size:1rem; margin-bottom:10px; }
+    .plateau {
+      display:grid; grid-template-columns:repeat(5,1fr); gap:6px;
+      max-width:500px; margin:0 auto 16px;
+    }
+    .tuile {
+      aspect-ratio:1; display:flex; align-items:center; justify-content:center;
+      font-size:0.8rem; font-weight:600; border-radius:8px; cursor:pointer;
+      background:var(--panneau); border:2px solid var(--bords);
+      color:var(--texte); text-align:center; padding:2px;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .tuile:hover { border-color:var(--or); transform:scale(1.04); }
+    .tuile.revelee { cursor:default; opacity:0.9; }
+    .tuile.revelee:hover { transform:none; }
+    /* --- Couleurs du plateau : socle valide le 30/11 (maquette v4, carnet D-028 -> D-031) ---
+       Une tuile révélée porte la classe "revelee" + data-couleur : look "bouton enfoncé"
+       (couleur assombrie + ombre intérieure), même mécanique pour les 4 couleurs.
+       NB : il n'y a PAS de "couleur neutre" (D-030) : une neutre non révélée reste au
+       fond de base ; seule sa révélation a un look (ci-dessous).
+       Les "skins révélation" de la phase 3 remplaceront ces looks, même déclencheur "revelee". */
+    .tuile[data-couleur="blue"]    { background:var(--bleu);  border-color:var(--bleu); }
+    .tuile[data-couleur="red"]     { background:var(--rouge); border-color:var(--rouge); }
+    .tuile[data-couleur="assassin"]{ background:#0c0d13;      border-color:#5a5f75; }
+    .tuile.revelee[data-couleur="neutral"] {
+      background:#31343d; border:2px solid #26282f; color:#b9bdc7;
+      box-shadow:inset 0 3px 5px rgba(0,0,0,0.5);
+      text-shadow:0 1px 1px rgba(0,0,0,0.7);
+    }
+    .tuile.revelee[data-couleur="blue"] {
+      background:#255e9e; border:2px solid #1d4d86;
+      box-shadow:inset 0 3px 5px rgba(0,0,0,0.45);
+      text-shadow:0 1px 1px rgba(0,0,0,0.5);
+    }
+    .tuile.revelee[data-couleur="red"] {
+      background:#a83434; border:2px solid #8e2c2c;
+      box-shadow:inset 0 3px 5px rgba(0,0,0,0.45);
+      text-shadow:0 1px 1px rgba(0,0,0,0.5);
+    }
+    .tuile.revelee[data-couleur="assassin"] {
+      background:#05060a; border:2px solid #4a4f63;
+      box-shadow:inset 0 3px 5px rgba(0,0,0,0.6);
+      text-shadow:0 1px 1px rgba(0,0,0,0.8);
+    }
+    .form-indice {
+      display:flex; gap:8px; max-width:500px; margin:0 auto 14px; align-items:center;
+    }
+    .form-indice input { flex:1; margin:0; min-width:0; }
+    .form-indice input[type="number"] { max-width:70px; }
+    .form-indice button { white-space:nowrap; }
+    .journal {
+      max-height:180px; overflow-y:auto; font-size:0.82rem;
+      background:var(--panneau); border-radius:8px; padding:8px 12px;
+      margin-top:6px; line-height:1.6;
+    }
+    .journal .entree-indice { color:var(--or); }
+    .journal .entree-sel-ok { color:#4ecb71; }
+    .journal .entree-sel-kof{ color:var(--rouge); }
+    .fin-jeu {
+      text-align:center; margin-top:16px; padding:16px;
+      background:var(--panneau); border-radius:12px; border:1px solid var(--bords);
+    }
+    #fin-vainqueur { color:var(--or); font-size:1.2rem; margin-bottom:4px; }
+    #fin-motif { color:var(--texte2); margin-bottom:6px; }
+    #fin-score { color:var(--texte); }
+
+    /* ---- écran d'entrée ---- */
+    .entree { max-width:480px; margin:48px auto; text-align:center;
+      background:var(--panneau); border:1px solid var(--bords); border-radius:14px; padding:28px; }
+    .entree h1 { color:var(--or); font-size:1.7rem; letter-spacing:2px; margin-bottom:6px; }
+    .entree .sous { color:var(--texte2); font-size:0.85rem; margin-bottom:16px; }
+    .entree button { width:100%; margin-top:10px; padding:12px; font-size:16px; }
+    .entree .sep { color:var(--texte2); margin:16px 0 8px; font-size:0.8rem; }
+    /* ---- lobby v2 : code + 5 zones ---- */
+    .lobby-head { text-align:center; margin-bottom:18px; }
+    #code-salle { font-size:46px; letter-spacing:14px; color:var(--or);
+      font-weight:700; margin:8px 0; font-family:monospace; }
+    #nb-joueurs { color:var(--texte2); font-size:0.9rem; margin-bottom:10px; }
+    .zones { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .zone {
+      min-height:170px; border:2px dashed var(--bords); border-radius:12px;
+      padding:10px; cursor:pointer; transition:border-color 0.15s;
+    }
+    .zone:hover { border-color:var(--or); }
+    .zone.choisie { border-style:solid; }
+    .zone.choisie.zone-attente { border-color:var(--or); }
+    .zone.choisie.zone-blue   { border-color:var(--bleu); }
+    .zone.choisie.zone-red    { border-color:var(--rouge); }
+    .zone h3 { font-size:0.95rem; text-align:center; margin-bottom:8px; color:var(--texte2); }
+    .zone.zone-attente h3 { color:var(--or); }
+    .zone.zone-blue h3 { color:var(--bleu); }
+    .zone.zone-red h3 { color:var(--rouge); }
+    .jetons { display:flex; flex-wrap:wrap; gap:6px; }
+    .jeton {
+      display:inline-flex; align-items:center; gap:5px;
+      background:#0d111c; border:1px solid var(--bords);
+      border-radius:16px; padding:5px 12px; font-size:0.9rem;
+    }
+    .jeton .badge { font-size:0.68rem; border-radius:8px; padding:1px 7px; font-weight:700; }
+    .badge-toi { background:var(--or); color:#1a1a1a; }
+    .badge-hote { background:#3a4a70; color:#dfe6f5; border:1px solid #55688f; }
+    /* ---- pied du lobby : prêt (bas gauche) + lancer (bas droite) ---- */
+    .lobby-pied { display:flex; justify-content:space-between; align-items:flex-end;
+      margin-top:16px; gap:12px; flex-wrap:wrap; }
+    .pied-gauche, .pied-droite { text-align:center; }
+    #btn-prete { min-width:150px; padding:13px; font-size:16px; font-weight:700; }
+    #btn-prete.prete { background:#2e6b45; border-color:#4caf7d; }
+    #btn-lancer { padding:13px; font-size:16px; font-weight:700; }
+    #btn-lancer:not(:disabled) { background:var(--or); color:#1a1a1a; border-color:var(--or); }
+    #motif-lancer { color:var(--texte2); font-size:0.85rem; margin-top:6px; min-height:1.2em; }
+    /* ---- fin / connexion perdue ---- */
+    .ecran-fin { max-width:480px; margin:48px auto; text-align:center;
+      background:var(--panneau); border:1px solid var(--bords); border-radius:14px; padding:28px; }
+    #toast {
+      position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+      background:#ff5555; padding:10px 18px; border-radius:8px;
+      display:none; max-width:80%; z-index:99;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 4 écrans : le client n'en affiche qu'un à la fois -->
+
+  <div id="ecran-entree" class="ecran visible">
+    <div class="entree">
+      <h1>CODENAMES&nbsp;LOL</h1>
+      <p class="sous">Blue Side vs Red Side — 4 à 8 joueurs</p>
+      <input id="nom" maxlength="20" placeholder="Ton nom (1-20 caractères)">
+      <button id="btn-creer">Créer une salle</button>
+      <p class="sep">— ou —</p>
+      <input id="code-rejoindre" maxlength="4" placeholder="Code de la salle (4 lettres)">
+      <button id="btn-rejoindre">Rejoindre</button>
+    </div>
+  </div>
+
+  <div id="ecran-lobby" class="ecran">
+    <div class="lobby-head">
+      <div id="code-salle">????</div>
+      <button id="btn-copier">Copier le code</button>
+      <p id="nb-joueurs"></p>
+    </div>
+    <div class="zones" id="zones">
+      <div class="zone zone-attente" data-zone="attente"><h3>Zone d'attente</h3><div class="jetons" id="jetons-attente"></div></div>
+      <div class="zone zone-blue" data-zone="blue-agents"><h3>Blue Side · Agents</h3><div class="jetons" id="jetons-blue-agents"></div></div>
+      <div class="zone zone-blue" data-zone="blue-espions"><h3>Blue Side · Espions</h3><div class="jetons" id="jetons-blue-espions"></div></div>
+      <div class="zone zone-red" data-zone="red-agents"><h3>Red Side · Agents</h3><div class="jetons" id="jetons-red-agents"></div></div>
+      <div class="zone zone-red" data-zone="red-espions"><h3>Red Side · Espions</h3><div class="jetons" id="jetons-red-espions"></div></div>
+    </div>
+    <div class="lobby-pied">
+      <div class="pied-gauche">
+        <button id="btn-prete">Pas prêt</button>
+      </div>
+      <div class="pied-droite">
+        <button id="btn-lancer" disabled>Lancer la partie</button>
+        <p id="motif-lancer"></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="ecran-partie" class="ecran">
+    <!-- Panneau de score + tour -->
+    <div class="jeu-head">
+      <p id="badge-joueur"></p>
+      <h2 id="titre-jeu"></h2>
+      <p id="bande-tour"></p>
+      <p id="bande-indice"></p>
+    </div>
+
+    <!-- Plateau 5×5 -->
+    <div id="plateau" class="plateau"></div>
+
+    <!-- Formulaire d'indice (visible seulement si TOI = espion au tour, état INDICE) -->
+    <div id="formulaire-indice" class="form-indice" style="display:none;">
+      <input type="text" id="indice-mot" placeholder="Mot de l'indice" autocomplete="off">
+      <input type="number" id="indice-nombre" min="1" max="5" placeholder="Nombre (1-5)">
+      <button id="btn-indice">Donner l'indice</button>
+    </div>
+
+    <!-- Journal -->
+    <details id="details-journal">
+      <summary>Journal de la partie</summary>
+      <div id="journal" class="journal"></div>
+    </details>
+
+    <!-- Fin de partie -->
+    <div id="fin-jeu" class="fin-jeu" style="display:none;">
+      <h3 id="fin-vainqueur"></h3>
+      <p id="fin-motif"></p>
+      <p id="fin-score"></p>
+    </div>
+  </div>
+
+  <div id="ecran-fin" class="ecran">
+    <div class="ecran-fin">
+      <h2 id="fin-titre">Fin</h2>
+      <p id="fin-motif"></p>
+      <button id="btn-rejouer">Rejouer</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

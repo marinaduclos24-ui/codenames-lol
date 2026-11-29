@@ -1,0 +1,30 @@
+name: tests
+
+# Chaque push ou pull-request sur la branche main relance la suite de tests
+# (npm ci = dependances exactes d'apres package-lock.json, puis npm test).
+# Le vert/rouge de la branche, sur GitHub, dit si le code est jouable.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Installer les dependances (npm ci)
+        run: npm ci
+
+      - name: Lancer les tests (npm test)
+        run: npm test
